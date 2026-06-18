@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bench-buddy"
+version = "0.1.0"
+description = "Local terminal tool for FPGA/embedded board bring-up"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "pydantic>=2.5",
+    "pyyaml>=6.0",
+    "paramiko>=3.3",
+    "pyserial>=3.5",
+    "typer>=0.12",
+    "textual>=0.60",
+    "rich>=13.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "pytest-asyncio>=0.23"]
+
+[project.scripts]
+bench-buddy = "bench_buddy.main:app_entry"
+
+[tool.setuptools.packages.find]
+include = ["bench_buddy*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
