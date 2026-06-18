@@ -47,6 +47,30 @@ Paramiko, pyserial, Pydantic, PyYAML, Rich).
 The command is available as **`bb`** (short) or **`bench-buddy`** (long) — they
 are identical. Examples below use `bb`.
 
+### Running `bb` from any directory
+
+By default `bb` reads `boards/`, `logs/`, and its state from the **current
+directory**. Set the `BENCH_BUDDY_HOME` environment variable to pin those to your
+project so `bb` works anywhere:
+
+```powershell
+$env:BENCH_BUDDY_HOME = 'C:\Users\you\bench-buddy'
+```
+
+To make `bb` available in every PowerShell session without activating the venv,
+add a function to your PowerShell profile (`$PROFILE`):
+
+```powershell
+function bb {
+    $env:BENCH_BUDDY_HOME = 'C:\Users\you\bench-buddy'
+    & 'C:\Users\you\bench-buddy\.venv\Scripts\bb.exe' @args
+}
+```
+
+Open a new terminal (or run `. $PROFILE`) and `bb` works from anywhere. An
+explicit location always wins over the env var; with neither set, `bb` falls
+back to the current directory.
+
 ---
 
 ## Running the TUI
