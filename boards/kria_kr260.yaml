@@ -1,0 +1,41 @@
+name: Kria KR260
+board_id: kria_kr260
+board_type: fpga-soc
+username: ubuntu
+known_ips:
+  - 192.168.137.2
+  - 192.168.50.2
+ssh_port: 22
+serial_baud: 115200
+preferred_serial_ports:
+  - COM3
+  - /dev/ttyUSB1
+remote_paths:
+  home: /home/ubuntu
+commands:
+  check_network:
+    description: Show network interfaces
+    command: ip -br addr
+    dangerous: false
+  list_home:
+    description: List home directory
+    command: ls -lh ~
+    dangerous: false
+  py_version:
+    description: Python version
+    command: python3 --version
+    dangerous: false
+  tclk_read:
+    description: Run tclk reader script
+    command: python3 ~/tclk_read.py
+    dangerous: false
+  reboot:
+    description: Reboot the board
+    command: sudo reboot
+    dangerous: true
+transfers:
+  bitstream:
+    name: bitstream
+    local_path: null
+    remote_path: /home/ubuntu/uart_echo_bd_wrapper.bit.bin
+notes: KR260 starter kit, typically reached over the USB-Ethernet gadget.

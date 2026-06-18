@@ -1,0 +1,33 @@
+name: PYNQ-Z2
+board_id: pynq_z2
+board_type: fpga-soc
+username: xilinx
+known_ips:
+  - 192.168.2.99
+  - 192.168.137.3
+ssh_port: 22
+serial_baud: 115200
+preferred_serial_ports:
+  - COM4
+  - /dev/ttyUSB0
+remote_paths:
+  home: /home/xilinx
+  jupyter: /home/xilinx/jupyter_notebooks
+commands:
+  check_network:
+    description: Show network interfaces
+    command: ip -br addr
+    dangerous: false
+  list_home:
+    description: List home directory
+    command: ls -lh ~
+    dangerous: false
+  py_version:
+    description: Python version
+    command: python3 --version
+    dangerous: false
+  reboot:
+    description: Reboot the board
+    command: sudo reboot
+    dangerous: true
+notes: PYNQ-Z2 running the PYNQ image; default user xilinx.

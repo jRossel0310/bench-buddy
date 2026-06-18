@@ -1,0 +1,33 @@
+name: Raspberry Pi
+board_id: raspberry_pi
+board_type: embedded-linux
+username: pi
+known_ips:
+  - 192.168.1.50
+  - raspberrypi.local
+ssh_port: 22
+serial_baud: 115200
+preferred_serial_ports:
+  - COM5
+  - /dev/ttyAMA0
+  - /dev/serial0
+remote_paths:
+  home: /home/pi
+commands:
+  check_network:
+    description: Show network interfaces
+    command: ip -br addr
+    dangerous: false
+  list_home:
+    description: List home directory
+    command: ls -lh ~
+    dangerous: false
+  temp:
+    description: SoC temperature
+    command: vcgencmd measure_temp
+    dangerous: false
+  reboot:
+    description: Reboot the board
+    command: sudo reboot
+    dangerous: true
+notes: Generic Raspberry Pi OS install.
