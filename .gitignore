@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.egg-info/
+build/
+dist/
+
+# Bench Buddy local state & logs
+.bench_buddy_state.json
+logs/
+
+# OS
+.DS_Store
+Thumbs.db
