@@ -6,7 +6,7 @@ from typing import Optional
 from textual.app import App, ComposeResult
 from textual.containers import Horizontal, Vertical
 from textual.screen import ModalScreen
-from textual.widgets import Button, Footer, Header, Label, ListItem, ListView, Log, Static
+from textual.widgets import Button, Footer, Header, Input, Label, ListItem, ListView, Log, Static
 
 from bench_buddy.config.models import BoardProfile
 from bench_buddy.context import AppContext
@@ -34,10 +34,15 @@ def board_detail_text(board: BoardProfile) -> str:
     return "\n".join(lines)
 
 
+def transfer_choices(board: BoardProfile) -> list[tuple[str, str]]:
+    return [(name, t.remote_path) for name, t in board.transfers.items()]
+
+
 ACTIONS = [
     ("ping", "Ping IPs"),
     ("ssh_test", "Test SSH"),
     ("ports", "Detect Ports"),
+    ("upload", "Upload"),
     ("report", "Gen Report"),
 ]
 
@@ -63,6 +68,55 @@ class ConfirmModal(ModalScreen[bool]):
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         self.dismiss(event.button.id == "confirm-yes")
+
+
+class UploadModal(ModalScreen[tuple]):
+    """Collects a local path + remote path for an SFTP upload."""
+
+    CSS = """
+    UploadModal { align: center middle; }
+    #dialog { width: 70; height: auto; border: thick $accent; padding: 1 2; background: $surface; }
+    #xfers { height: 6; border: solid $accent; }
+    """
+
+    def __init__(self, choices: list[tuple[str, str]]):
+        super().__init__()
+        self.choices = choices
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="dialog"):
+            yield Label("Upload a file (Esc to cancel)")
+            yield Input(placeholder="Local path", id="local-input")
+            yield Input(placeholder="Remote path", id="remote-input")
+            if self.choices:
+                yield Label("Saved targets (select to fill remote path):")
+                yield ListView(
+                    *[ListItem(Label(f"{n}: {r}"), id=f"xfer-{n}") for n, r in self.choices],
+                    id="xfers",
+                )
+            with Horizontal():
+                yield Button("Upload", id="up-go", variant="primary")
+                yield Button("Cancel", id="up-cancel")
+
+    def on_list_view_selected(self, event: ListView.Selected) -> None:
+        name = event.item.id.replace("xfer-", "")
+        for n, r in self.choices:
+            if n == name:
+                self.query_one("#remote-input", Input).value = r
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        if event.button.id == "up-cancel":
+            self.dismiss(None)
+            return
+        local = self.query_one("#local-input", Input).value.strip()
+        remote = self.query_one("#remote-input", Input).value.strip()
+        if not local or not remote:
+            return
+        self.dismiss((local, remote))
+
+    def on_key(self, event) -> None:
+        if event.key == "escape":
+            self.dismiss(None)
 
 
 class BenchBuddyApp(App):
@@ -183,6 +237,23 @@ class BenchBuddyApp(App):
         elif key == "ports":
             ports = list_ports()
             self._log(f"{len(ports)} serial port(s): " + ", ".join(p.device for p in ports))
+        elif key == "upload":
+            def after(result):
+                if not result:
+                    self._log("Upload cancelled.")
+                    return
+                local, remote = result
+                up_session = self.context.new_session(self.selected.board_id)
+                up_runner = Runner(self.selected, up_session, self.state)
+                res = up_runner.do_upload(local, remote_path=remote)
+                if res is None:
+                    self._log("Upload failed (see session log).")
+                else:
+                    self._log(f"Uploaded -> {res.remote_path} ({res.size_bytes} bytes, "
+                              f"{'verified' if res.verified else 'UNVERIFIED'})")
+
+            self.push_screen(UploadModal(transfer_choices(self.selected)), after)
+            return
         elif key == "report":
             md = generate_markdown(session, self.selected)
             out = session.save(self.context.logs_dir)

@@ -45,3 +45,22 @@ async def test_app_runs_headless(tmp_path):
     async with app.run_test() as pilot:
         await pilot.pause()
         assert app.is_running
+
+
+def test_transfer_choices(tmp_path):
+    boards = tmp_path / "boards"
+    boards.mkdir()
+    (boards / "a.yaml").write_text(
+        "name: A\nboard_id: a\nboard_type: t\nusername: u\n"
+        "transfers:\n  bit: { name: bit, remote_path: /home/u/x.bin }\n"
+    )
+    from bench_buddy.context import AppContext
+    from bench_buddy.tui import transfer_choices
+    board = AppContext(tmp_path).registry().get("a")
+    assert transfer_choices(board) == [("bit", "/home/u/x.bin")]
+
+
+def test_upload_action_in_labels(tmp_path):
+    ctx = _ctx(tmp_path)
+    app = BenchBuddyApp(ctx)
+    assert "Upload" in app.action_labels()
