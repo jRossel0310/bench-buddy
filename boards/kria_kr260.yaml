@@ -7,6 +7,7 @@ known_ips:
   - 192.168.50.2
 ssh_port: 22
 serial_baud: 115200
+# artifacts_dir: C:/Users/jacob/vivado_project/project.runs/impl_1   # where .bit/.bit.bin/.xsa land
 preferred_serial_ports:
   - COM3
   - /dev/ttyUSB1

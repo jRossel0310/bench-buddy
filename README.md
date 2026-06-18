@@ -61,10 +61,13 @@ Layout:
 - **Left**: saved board list (select a board).
 - **Main**: selected board details + a list of saved commands (select one to
   run it; dangerous commands prompt for confirmation).
-- **Action buttons**: Ping IPs, Test SSH, Detect Ports, Gen Report.
+- **Action buttons**: Ping IPs, Test SSH, Detect Ports, Upload, Serial, Gen Report.
 - **Bottom**: status log with recent output, errors, and progress.
 
-Press `q` to quit.
+**Upload** opens a dialog with local/remote path fields; selecting one of the
+board's saved transfer targets fills in the remote path. **Serial** opens a live
+pane that streams timestamped incoming lines and lets you type a line to send
+(Esc closes it). Press `q` to quit the app.
 
 ---
 
@@ -72,11 +75,14 @@ Press `q` to quit.
 
 ```bash
 bb boards                         # list board profiles
+bb validate [board_id]            # validate one or all profiles
+bb add-board <board_id> [--template] [--force]   # create a profile (guided or scaffold)
 bb ping <board_id>                # ping a board's known IPs
 bb ssh-test <board_id>            # test SSH connectivity
 bb run <board_id> <command_name>  # run a saved command (--yes for dangerous)
 bb ports                          # list detected serial ports
-bb upload <board_id> <local> <remote>   # SFTP upload + verify
+bb upload <board_id> <local> [remote] [--target NAME]   # SFTP upload + verify
+bb artifacts <board_id> [DIR] [--target NAME] [--index K]  # list/upload build artifacts
 bb serial <board_id> [--port P] [--baud B] [--seconds N]  # serial logging
 bb report <board_id>              # run quick checks, print Markdown report
 bb tui                            # launch the TUI
@@ -134,6 +140,35 @@ notes: Free-form notes about this board.
 Invalid profiles are skipped with a clear message rather than crashing the app;
 `bb boards` lists which files were skipped and why.
 
+You don't have to hand-write YAML. To scaffold a new profile:
+
+```bash
+bb add-board mypi                 # guided prompts (name, IPs, user, port, baud)
+bb add-board mypi --template      # write a commented starter file to fill in
+bb validate                       # check every profile; non-zero exit if any invalid
+bb validate mypi                  # check just one
+```
+
+`add-board` refuses to overwrite an existing profile unless you pass `--force`,
+and validates the result after writing.
+
+### Transfer targets and `artifacts_dir`
+
+A profile's `transfers:` block names reusable upload destinations, and the
+optional `artifacts_dir` points at where local build outputs land:
+
+```yaml
+artifacts_dir: C:/Users/you/vivado_project/project.runs/impl_1
+transfers:
+  bitstream:
+    name: bitstream
+    local_path: null
+    remote_path: /home/ubuntu/design.bit.bin
+```
+
+Then `bb upload mypi ./file --target bitstream` uploads to the saved remote
+path, and `bb artifacts` (below) can push a detected build artifact to it.
+
 ---
 
 ## Testing ping / SSH
@@ -160,7 +195,23 @@ bb upload kria_kr260 C:/path/to/file.bin /home/ubuntu/file.bin
 
 The file is uploaded over SFTP, then Bench Buddy `stat`s the remote path to
 verify it exists and reports the transferred size. The result is recorded in the
-session log.
+session log. Pass `--target <name>` to use a saved transfer destination instead
+of typing the remote path.
+
+### FPGA build artifacts
+
+`bb artifacts` scans for `.bit`, `.bit.bin`, and `.xsa` files (newest first):
+
+```bash
+bb artifacts kria_kr260 ./project.runs/impl_1     # list detected artifacts
+bb artifacts kria_kr260                            # uses the board's artifacts_dir
+bb artifacts kria_kr260 --target bitstream         # upload the newest to a target
+bb artifacts kria_kr260 --target bitstream --index 1   # upload a specific one
+```
+
+This is **upload-only** — Bench Buddy never programs/loads the bitstream on the
+board for you. Load it yourself (e.g. via your board's `fpgautil` flow), or add
+that as a saved command if you want it one keystroke away.
 
 ---
 
