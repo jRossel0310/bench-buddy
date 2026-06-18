@@ -71,6 +71,30 @@ Open a new terminal (or run `. $PROFILE`) and `bb` works from anywhere. An
 explicit location always wins over the env var; with neither set, `bb` falls
 back to the current directory.
 
+#### Git Bash
+
+Add a function to `~/.bashrc` (and source it from `~/.bash_profile` so login
+shells pick it up):
+
+```bash
+bb() {
+    export BENCH_BUDDY_HOME="C:/Users/you/bench-buddy"
+    local exe="/c/Users/you/bench-buddy/.venv/Scripts/bb.exe"
+    # The TUI needs a real Windows console; standalone Git Bash (mintty) lacks one,
+    # so wrap the TUI with winpty there. VS Code / Windows Terminal run it directly.
+    if { [ "$#" -eq 0 ] || [ "$1" = "tui" ]; } && [ "$TERM_PROGRAM" = "mintty" ] && command -v winpty >/dev/null 2>&1; then
+        winpty "$exe" "$@"
+    else
+        "$exe" "$@"
+    fi
+}
+```
+
+CLI commands (`bb boards`, `bb ping ...`) work in any Git Bash terminal. For the
+**TUI** specifically: it runs directly in the VS Code integrated terminal and
+Windows Terminal; in the standalone Git Bash window (mintty) the function above
+auto-wraps it with `winpty` (or run `winpty bb tui` yourself).
+
 ---
 
 ## Running the TUI
