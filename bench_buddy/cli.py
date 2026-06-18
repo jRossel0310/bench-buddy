@@ -1,16 +1,20 @@
 from __future__ import annotations
 
+import queue
 import sys
+import time
+from datetime import datetime
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Optional
 
+import serial
 import typer
 from rich.console import Console
 from rich.table import Table
 
 from bench_buddy.context import AppContext
 from bench_buddy.connections.network import ping
-from bench_buddy.connections.serial_conn import list_ports
+from bench_buddy.connections.serial_conn import SerialSession, list_ports
 from bench_buddy.logging.reports import generate_markdown
 from bench_buddy.workflows.runner import Runner
 
@@ -18,11 +22,17 @@ app = typer.Typer(help="Bench Buddy - FPGA/embedded board bring-up helper.")
 console = Console()
 
 _TEST_ROOT: Optional[Path] = None
+_SERIAL_FACTORY: Optional[Callable] = None
 
 
 def _set_root_for_tests(root: Path) -> None:
     global _TEST_ROOT
     _TEST_ROOT = root
+
+
+def _set_serial_factory_for_tests(factory: Optional[Callable]) -> None:
+    global _SERIAL_FACTORY
+    _SERIAL_FACTORY = factory
 
 
 def _ctx() -> AppContext:
@@ -122,6 +132,48 @@ def upload(board_id: str, local_path: str, remote_path: str) -> None:
         raise typer.Exit(code=1)
     status = "[green]verified[/green]" if res.verified else "[yellow]UNVERIFIED[/yellow]"
     console.print(f"{status} {res.remote_path} ({res.size_bytes} bytes)")
+
+
+@app.command()
+def serial(
+    board_id: str,
+    port: Optional[str] = typer.Option(None, "--port", help="Serial port (defaults to the board's first preferred port)."),
+    baud: Optional[int] = typer.Option(None, "--baud", help="Baud rate (defaults to the board's serial_baud)."),
+    seconds: float = typer.Option(0.0, "--seconds", help="Log for N seconds then stop (0 = until Ctrl-C)."),
+) -> None:
+    """Open a serial logging session for a board, saving timestamped lines to logs/<board_id>/."""
+    ctx = _ctx()
+    board = _get_board(ctx, board_id)
+    chosen = port or (board.preferred_serial_ports[0] if board.preferred_serial_ports else None)
+    if chosen is None:
+        console.print("[red]No serial port specified and the board has no preferred ports.[/red]")
+        raise typer.Exit(code=1)
+    chosen_baud = baud or board.serial_baud
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    log_path = ctx.logs_dir / board_id / f"{stamp}_serial.log"
+    factory = _SERIAL_FACTORY or serial.Serial
+    session = SerialSession(chosen, chosen_baud, log_path, serial_factory=factory)
+    try:
+        session.open()
+    except Exception as exc:  # noqa: BLE001
+        console.print(f"[red]Could not open {chosen}: {exc}[/red]")
+        raise typer.Exit(code=1)
+    session.start_reader()
+    console.print(f"Logging [bold]{chosen}[/bold] @ {chosen_baud} -> {log_path}  (Ctrl-C to stop)")
+    deadline = (time.monotonic() + seconds) if seconds > 0 else None
+    try:
+        while True:
+            try:
+                console.print(session.incoming.get(timeout=0.2))
+            except queue.Empty:
+                pass
+            if deadline is not None and time.monotonic() >= deadline:
+                break
+    except KeyboardInterrupt:
+        pass
+    finally:
+        session.close()
+    console.print(f"[dim]Serial log: {log_path}[/dim]")
 
 
 @app.command()
