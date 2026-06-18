@@ -41,16 +41,19 @@ source .venv/bin/activate
 python -m pip install -e ".[dev]"
 ```
 
-This installs the `bench-buddy` console script and all dependencies (Textual,
-Typer, Paramiko, pyserial, Pydantic, PyYAML, Rich).
+This installs the console script and all dependencies (Textual, Typer,
+Paramiko, pyserial, Pydantic, PyYAML, Rich).
+
+The command is available as **`bb`** (short) or **`bench-buddy`** (long) — they
+are identical. Examples below use `bb`.
 
 ---
 
 ## Running the TUI
 
 ```bash
-bench-buddy           # no args -> launches the TUI
-bench-buddy tui       # explicit
+bb           # no args -> launches the TUI
+bb tui       # explicit
 ```
 
 Layout:
@@ -68,24 +71,24 @@ Press `q` to quit.
 ## CLI commands
 
 ```bash
-bench-buddy boards                         # list board profiles
-bench-buddy ping <board_id>                # ping a board's known IPs
-bench-buddy ssh-test <board_id>            # test SSH connectivity
-bench-buddy run <board_id> <command_name>  # run a saved command (--yes for dangerous)
-bench-buddy ports                          # list detected serial ports
-bench-buddy upload <board_id> <local> <remote>   # SFTP upload + verify
-bench-buddy serial <board_id> [--port P] [--baud B] [--seconds N]  # serial logging
-bench-buddy report <board_id>              # run quick checks, print Markdown report
-bench-buddy tui                            # launch the TUI
+bb boards                         # list board profiles
+bb ping <board_id>                # ping a board's known IPs
+bb ssh-test <board_id>            # test SSH connectivity
+bb run <board_id> <command_name>  # run a saved command (--yes for dangerous)
+bb ports                          # list detected serial ports
+bb upload <board_id> <local> <remote>   # SFTP upload + verify
+bb serial <board_id> [--port P] [--baud B] [--seconds N]  # serial logging
+bb report <board_id>              # run quick checks, print Markdown report
+bb tui                            # launch the TUI
 ```
 
 Examples:
 
 ```bash
-bench-buddy ping kria_kr260
-bench-buddy run kria_kr260 check_network
-bench-buddy upload kria_kr260 ./uart_echo_bd_wrapper.bit.bin /home/ubuntu/uart_echo_bd_wrapper.bit.bin
-bench-buddy serial kria_kr260 --port COM3 --seconds 30
+bb ping kria_kr260
+bb run kria_kr260 check_network
+bb upload kria_kr260 ./uart_echo_bd_wrapper.bit.bin /home/ubuntu/uart_echo_bd_wrapper.bit.bin
+bb serial kria_kr260 --port COM3 --seconds 30
 ```
 
 ---
@@ -129,15 +132,15 @@ notes: Free-form notes about this board.
 ```
 
 Invalid profiles are skipped with a clear message rather than crashing the app;
-`bench-buddy boards` lists which files were skipped and why.
+`bb boards` lists which files were skipped and why.
 
 ---
 
 ## Testing ping / SSH
 
 ```bash
-bench-buddy ping kria_kr260      # reachable / unreachable per IP
-bench-buddy ssh-test kria_kr260  # SSH OK / failed
+bb ping kria_kr260      # reachable / unreachable per IP
+bb ssh-test kria_kr260  # SSH OK / failed
 ```
 
 Bench Buddy distinguishes three states: **unreachable**, **ping-ok**, and
@@ -152,7 +155,7 @@ for Windows vs POSIX, so it works without admin privileges or raw sockets.
 ## Uploading files
 
 ```bash
-bench-buddy upload kria_kr260 C:/path/to/file.bin /home/ubuntu/file.bin
+bb upload kria_kr260 C:/path/to/file.bin /home/ubuntu/file.bin
 ```
 
 The file is uploaded over SFTP, then Bench Buddy `stat`s the remote path to
@@ -164,9 +167,9 @@ session log.
 ## Serial logging
 
 ```bash
-bench-buddy ports                          # see available ports
-bench-buddy serial kria_kr260 --port COM3  # log until Ctrl-C
-bench-buddy serial kria_kr260 --seconds 30 # log for 30 seconds
+bb ports                          # see available ports
+bb serial kria_kr260 --port COM3  # log until Ctrl-C
+bb serial kria_kr260 --seconds 30 # log for 30 seconds
 ```
 
 Incoming lines are timestamped and saved to:
