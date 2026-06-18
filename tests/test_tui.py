@@ -64,3 +64,42 @@ def test_upload_action_in_labels(tmp_path):
     ctx = _ctx(tmp_path)
     app = BenchBuddyApp(ctx)
     assert "Upload" in app.action_labels()
+
+
+class _FakeSerialPort:
+    def __init__(self, *a, **k):
+        self._lines = [b"hello board\n"]
+    def readline(self):
+        if self._lines:
+            return self._lines.pop(0)
+        return b""
+    def write(self, data): pass
+    def close(self): pass
+
+
+def test_serial_action_in_labels(tmp_path):
+    ctx = _ctx(tmp_path)
+    app = BenchBuddyApp(ctx)
+    assert "Serial" in app.action_labels()
+
+
+async def test_serial_screen_streams(tmp_path):
+    from bench_buddy.tui import SerialScreen
+    ctx = _ctx(tmp_path)
+    board = ctx.registry().get("a")
+    app = BenchBuddyApp(ctx)
+    async with app.run_test() as pilot:
+        screen = SerialScreen(
+            board, ctx.logs_dir, port="COM_TEST",
+            serial_factory=_FakeSerialPort,
+        )
+        await app.push_screen(screen)
+        await pilot.pause()
+        for _ in range(20):
+            await pilot.pause(0.05)
+            lines = screen.query_one("#serial-log").lines
+            if any("hello board" in str(line) for line in lines):
+                break
+        screen.close_session()
+        joined = "\n".join(str(l) for l in screen.query_one("#serial-log").lines)
+        assert "hello board" in joined

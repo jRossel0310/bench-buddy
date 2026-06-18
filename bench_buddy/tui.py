@@ -1,16 +1,17 @@
 from __future__ import annotations
 
+from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
 from textual.app import App, ComposeResult
 from textual.containers import Horizontal, Vertical
-from textual.screen import ModalScreen
+from textual.screen import ModalScreen, Screen
 from textual.widgets import Button, Footer, Header, Input, Label, ListItem, ListView, Log, Static
 
 from bench_buddy.config.models import BoardProfile
 from bench_buddy.context import AppContext
-from bench_buddy.connections.serial_conn import list_ports
+from bench_buddy.connections.serial_conn import SerialSession, list_ports
 from bench_buddy.logging.reports import generate_markdown
 from bench_buddy.workflows.runner import Runner
 
@@ -43,6 +44,7 @@ ACTIONS = [
     ("ssh_test", "Test SSH"),
     ("ports", "Detect Ports"),
     ("upload", "Upload"),
+    ("serial", "Serial"),
     ("report", "Gen Report"),
 ]
 
@@ -117,6 +119,66 @@ class UploadModal(ModalScreen[tuple]):
     def on_key(self, event) -> None:
         if event.key == "escape":
             self.dismiss(None)
+
+
+class SerialScreen(Screen):
+    """Live serial logging pane: streams incoming lines and sends typed lines."""
+
+    CSS = """
+    #serial-log { height: 1fr; border: solid $accent; }
+    #serial-input { dock: bottom; }
+    """
+    BINDINGS = [("escape", "close", "Close")]
+
+    def __init__(self, board, log_dir, port=None, serial_factory=None, now=datetime.now):
+        super().__init__()
+        self.board = board
+        chosen_port = port or (board.preferred_serial_ports[0] if board.preferred_serial_ports else "COM1")
+        stamp = now().strftime("%Y%m%d_%H%M%S")
+        log_path = Path(log_dir) / board.board_id / f"{stamp}_serial.log"
+        kwargs = {"now": now}
+        if serial_factory is not None:
+            kwargs["serial_factory"] = serial_factory
+        self.session = SerialSession(chosen_port, board.serial_baud, log_path, **kwargs)
+        self._timer = None
+
+    def compose(self) -> ComposeResult:
+        yield Label(f"Serial: {self.session.port} @ {self.session.baud}  (Esc to close)")
+        yield Log(id="serial-log")
+        yield Input(placeholder="Type a line and Enter to send", id="serial-input")
+
+    def on_mount(self) -> None:
+        try:
+            self.session.open()
+            self.session.start_reader()
+        except Exception as exc:  # noqa: BLE001
+            self.query_one("#serial-log", Log).write_line(f"[error] could not open port: {exc}")
+            return
+        self._timer = self.set_interval(0.1, self._drain)
+
+    def _drain(self) -> None:
+        log = self.query_one("#serial-log", Log)
+        while not self.session.incoming.empty():
+            log.write_line(self.session.incoming.get())
+
+    def on_input_submitted(self, event: Input.Submitted) -> None:
+        text = event.value.strip()
+        if text:
+            try:
+                self.session.send_line(text)
+            except Exception as exc:  # noqa: BLE001
+                self.query_one("#serial-log", Log).write_line(f"[error] send failed: {exc}")
+        event.input.value = ""
+
+    def close_session(self) -> None:
+        if self._timer is not None:
+            self._timer.stop()
+            self._timer = None
+        self.session.close()
+
+    def action_close(self) -> None:
+        self.close_session()
+        self.app.pop_screen()
 
 
 class BenchBuddyApp(App):
@@ -253,6 +315,9 @@ class BenchBuddyApp(App):
                               f"{'verified' if res.verified else 'UNVERIFIED'})")
 
             self.push_screen(UploadModal(transfer_choices(self.selected)), after)
+            return
+        elif key == "serial":
+            self.push_screen(SerialScreen(self.selected, self.context.logs_dir))
             return
         elif key == "report":
             md = generate_markdown(session, self.selected)
