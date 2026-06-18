@@ -1,15 +1,24 @@
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 from bench_buddy.boards.registry import BoardRegistry
 from bench_buddy.logging.session import SessionLog
 from bench_buddy.state.app_state import AppState
 
+#: Env var that pins where boards/, logs/, and state live, so ``bb`` works from
+#: any directory. An explicit ``root`` argument still takes precedence.
+HOME_ENV_VAR = "BENCH_BUDDY_HOME"
+
 
 class AppContext:
     def __init__(self, root: str | Path | None = None):
-        self.root = Path(root) if root is not None else Path.cwd()
+        if root is not None:
+            self.root = Path(root)
+        else:
+            env_home = os.environ.get(HOME_ENV_VAR)
+            self.root = Path(env_home) if env_home else Path.cwd()
 
     @property
     def boards_dir(self) -> Path:

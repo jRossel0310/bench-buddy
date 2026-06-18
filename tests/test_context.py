@@ -24,3 +24,21 @@ def test_new_session_has_board_id(tmp_path: Path):
     ctx = AppContext(tmp_path)
     s = ctx.new_session("a")
     assert s.board_id == "a"
+
+
+def test_uses_env_home_when_no_root(tmp_path: Path, monkeypatch):
+    monkeypatch.setenv("BENCH_BUDDY_HOME", str(tmp_path))
+    ctx = AppContext()
+    assert ctx.root == tmp_path
+
+
+def test_explicit_root_overrides_env(tmp_path: Path, monkeypatch):
+    monkeypatch.setenv("BENCH_BUDDY_HOME", str(tmp_path / "env"))
+    ctx = AppContext(tmp_path / "explicit")
+    assert ctx.root == tmp_path / "explicit"
+
+
+def test_falls_back_to_cwd_without_env(monkeypatch):
+    monkeypatch.delenv("BENCH_BUDDY_HOME", raising=False)
+    ctx = AppContext()
+    assert ctx.root == Path.cwd()
