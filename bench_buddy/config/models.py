@@ -33,6 +33,7 @@ class BoardProfile(BaseModel):
     remote_paths: dict[str, str] = Field(default_factory=dict)
     commands: dict[str, Command] = Field(default_factory=dict)
     transfers: dict[str, TransferTarget] = Field(default_factory=dict)
+    artifacts_dir: Optional[str] = None
     notes: str = ""
 
     @field_validator("name", "board_id", "board_type", "username")

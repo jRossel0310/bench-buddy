@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Callable, Optional
 
-from bench_buddy.config.models import BoardProfile, Command
+from bench_buddy.config.models import BoardProfile, Command, TransferTarget
 from bench_buddy.connections.network import PingResult, ping as _ping
 from bench_buddy.connections.serial_conn import PortInfo, list_ports
 from bench_buddy.connections.sftp import TransferResult, upload
@@ -106,20 +106,29 @@ class Runner:
         )
         return res
 
+    def resolve_transfer(self, name: str) -> TransferTarget:
+        return self.board.transfers[name]
+
     def do_upload(
         self,
         local_path: str,
-        remote_path: str,
+        remote_path: Optional[str] = None,
         host: Optional[str] = None,
         password: Optional[str] = None,
         sftp_factory: Optional[Callable[..., object]] = None,
+        target: Optional[TransferTarget] = None,
     ) -> Optional[TransferResult]:
-        target = self.resolve_host(host)
-        if target is None:
+        if remote_path is None and target is not None:
+            remote_path = target.remote_path
+        if remote_path is None:
+            self.session.record("upload", error="no remote path (pass remote_path or target)")
+            return None
+        host_target = self.resolve_host(host)
+        if host_target is None:
             self.session.record("upload", target=remote_path, error="no host available")
             return None
         client = self._ssh_factory(
-            host=target, username=self.board.username, port=self.board.ssh_port, password=password,
+            host=host_target, username=self.board.username, port=self.board.ssh_port, password=password,
         )
         try:
             sftp = sftp_factory(client) if sftp_factory else client.open_sftp()
@@ -134,7 +143,7 @@ class Runner:
             client.close()
         self.session.record(
             "upload",
-            target=f"{target}:{remote_path}",
+            target=f"{host_target}:{remote_path}",
             result=f"{'verified' if result.verified else 'UNVERIFIED'} {result.size_bytes} bytes",
             error="" if result.verified else "remote file not found after upload",
         )
