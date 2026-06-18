@@ -47,6 +47,33 @@ async def test_app_runs_headless(tmp_path):
         assert app.is_running
 
 
+async def test_selecting_board_repopulates_commands_without_duplicate_ids(tmp_path):
+    # Two boards so selecting the second swaps the command list; selecting either
+    # must not raise DuplicateIds from a not-yet-awaited clear().
+    boards = tmp_path / "boards"
+    boards.mkdir()
+    (boards / "a.yaml").write_text(
+        "name: Alpha\nboard_id: a\nboard_type: t\nusername: u\n"
+        "commands:\n  safe: { description: d, command: 'echo hi' }\n"
+    )
+    (boards / "b.yaml").write_text(
+        "name: Bravo\nboard_id: b\nboard_type: t\nusername: u\n"
+        "commands:\n  other: { description: d, command: 'echo bye' }\n"
+    )
+    from bench_buddy.context import AppContext
+    app = BenchBuddyApp(AppContext(tmp_path))
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        board_list = app.query_one("#board-list")
+        board_list.focus()
+        await pilot.press("enter")          # select highlighted board (index 0)
+        await pilot.pause()
+        assert app.is_running               # did not crash
+        cmd_list = app.query_one("#cmd-list")
+        item_ids = [c.id for c in cmd_list.children]
+        assert item_ids == ["cmd-safe"]     # exactly one, no duplicates
+
+
 def test_transfer_choices(tmp_path):
     boards = tmp_path / "boards"
     boards.mkdir()

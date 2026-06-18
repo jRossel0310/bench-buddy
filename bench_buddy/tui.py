@@ -233,7 +233,7 @@ class BenchBuddyApp(App):
     def _log(self, msg: str) -> None:
         self.query_one("#status", Log).write_line(msg)
 
-    def on_list_view_selected(self, event: ListView.Selected) -> None:
+    async def on_list_view_selected(self, event: ListView.Selected) -> None:
         list_id = event.list_view.id
         if list_id == "board-list":
             bid = event.item.id.replace("board-", "")
@@ -243,9 +243,10 @@ class BenchBuddyApp(App):
                 return
             self.query_one("#details", Static).update(board_detail_text(self.selected))
             cmd_list = self.query_one("#cmd-list", ListView)
-            cmd_list.clear()
-            for item in self._command_items():
-                cmd_list.append(item)
+            # clear() is async (returns an awaitable); await it before repopulating
+            # so the old items are gone before we mount new ones with the same IDs.
+            await cmd_list.clear()
+            await cmd_list.extend(self._command_items())
             self._log(f"Selected {self.selected.name}")
         elif list_id == "cmd-list" and event.item is not None:
             self._run_command(event.item.id.replace("cmd-", ""))
