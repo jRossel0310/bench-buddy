@@ -18,12 +18,13 @@ class Runner:
         session: SessionLog,
         state: AppState,
         *,
-        ssh_factory: Callable[..., SSHClient] = SSHClient,
-        ping_fn: Callable[..., PingResult] = _ping,
+        ssh_factory: Optional[Callable[..., SSHClient]] = None,
+        ping_fn: Optional[Callable[..., PingResult]] = None,
     ):
         self.board = board
         self.session = session
         self.state = state
+        # Resolve the module globals at call time so tests can monkeypatch them.
         self._ssh_factory = ssh_factory or SSHClient
         self._ping = ping_fn or _ping
 

@@ -79,6 +79,79 @@ def test_serial_logs_to_file(tmp_path):
     assert "boot complete" in logs[0].read_text()
 
 
+def test_upload_with_target(tmp_path, monkeypatch):
+    boards = tmp_path / "boards"
+    boards.mkdir()
+    (boards / "a.yaml").write_text(
+        "name: Alpha\nboard_id: a\nboard_type: t\nusername: u\n"
+        "known_ips: [10.0.0.1]\n"
+        "transfers:\n  bit: { name: bit, remote_path: /home/u/x.bin }\n"
+    )
+    _set_root_for_tests(tmp_path)
+    import bench_buddy.workflows.runner as runner_mod
+
+    class _FakeStat:
+        def __init__(self, s): self.st_size = s
+    class _FakeSFTP:
+        def put(self, l, r): pass
+        def stat(self, r): return _FakeStat(7)
+        def close(self): pass
+    class _FakeSSH:
+        def __init__(self, *a, **k): pass
+        def open_sftp(self): return _FakeSFTP()
+        def close(self): pass
+    monkeypatch.setattr(runner_mod, "SSHClient", _FakeSSH)
+
+    local = tmp_path / "f.bin"
+    local.write_bytes(b"1234567")
+    result = runner.invoke(app, ["upload", "a", str(local), "--target", "bit"])
+    assert result.exit_code == 0
+    assert "/home/u/x.bin" in result.stdout
+
+
+def test_artifacts_lists(tmp_path):
+    _setup(tmp_path)
+    art = tmp_path / "art"
+    art.mkdir()
+    (art / "top.bit").write_bytes(b"xx")
+    result = runner.invoke(app, ["artifacts", "a", str(art)])
+    assert result.exit_code == 0
+    assert "top.bit" in result.stdout
+
+
+def test_validate_ok(tmp_path):
+    _setup(tmp_path)
+    result = runner.invoke(app, ["validate"])
+    assert result.exit_code == 0
+    assert "OK" in result.stdout
+
+
+def test_validate_reports_bad(tmp_path):
+    _setup(tmp_path)
+    (tmp_path / "boards" / "bad.yaml").write_text(
+        "name: x\nboard_id: x\nboard_type: x\nusername: u\nssh_port: 99999\n"
+    )
+    result = runner.invoke(app, ["validate"])
+    assert result.exit_code == 1
+
+
+def test_add_board_template_writes_valid_file(tmp_path):
+    _setup(tmp_path)
+    result = runner.invoke(app, ["add-board", "newpi", "--template"])
+    assert result.exit_code == 0
+    f = tmp_path / "boards" / "newpi.yaml"
+    assert f.exists()
+    from bench_buddy.config.loader import load_board
+    assert load_board(f).board_id == "newpi"
+
+
+def test_add_board_refuses_overwrite(tmp_path):
+    _setup(tmp_path)
+    result = runner.invoke(app, ["add-board", "a", "--template"])  # 'a' already exists
+    assert result.exit_code == 1
+    assert "exists" in result.stdout.lower()
+
+
 def test_report_writes_markdown(tmp_path, monkeypatch):
     _setup(tmp_path)
     from bench_buddy.connections.network import PingResult
